@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "protocol": "bloxxia-player",
+  "client_exe": "C:\\Path\\To\\RobloxPlayerBeta.exe",
+  "previous_registry_command": null,
+  "fast_flags": {
+    "DFIntTaskSchedulerTargetFps": 144
+  },
+  "mods_dir": "mods",
+  "backup_mods": true,
+  "log_enabled": true,
+  "extra_args": []
+}
