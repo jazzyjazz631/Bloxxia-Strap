@@ -1,6 +1,6 @@
 <div align="center">
   <img src="ui/BloxxiaStrap.UI/bloxxia-strap.svg" alt="Bloxxia Strap logo" width="112" height="112">
-  <h1>BloxxSStrap</h1>
+  <h1>BloxxStrap</h1>
   <p>A small, local Windows desktop companion for the Bloxxia Revival.</p>
   <p><a href="https://github.com/jazzyjazz631/Bloxxia-Strap/actions/workflows/windows-build.yml"><img src="https://github.com/jazzyjazz631/Bloxxia-Strap/actions/workflows/windows-build.yml/badge.svg" alt="Windows build"></a></p>
 </div>
