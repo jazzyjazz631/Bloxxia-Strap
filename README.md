@@ -10,7 +10,7 @@
 
 ## Features
 
-- **Era routing (2018–2024):** Choose a release era from 2018 through 2024. Years 2018–2023 open the Bloxxia website; 2024 starts the selected launcher executable.
+- **Era routing (2018-2024):** Choose a release era from 2018 through 2024. Years 2018-2021 open the Bloxxia website; 2022-2024 support both the website and the selected launcher executable.
 - **Automatic client detection:** Finds Bloxxia executables under standard per-user install folders (including `%LOCALAPPDATA%\Bloxxia\Bloxxia.exe`), with manual path selection when needed.
 - **Safe protocol registration:** Registers and restores the `bloxxiaclient:` handler strictly for the current Windows user. Never writes to `HKLM` and refuses to overwrite a handler that was modified after registration.
 - **Local mod overlays with backups:** Overlays files from `mods/` onto the selected player folder, skipping overlay work when the folder is empty. First-write backups can be restored in one action.
