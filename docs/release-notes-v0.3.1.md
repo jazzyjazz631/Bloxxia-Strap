@@ -3,6 +3,7 @@
 ## Fixes
 
 - Fixed Windows Rust compilation errors that stopped the release workflow.
+- Enabled the `Win32_Security` windows-sys feature required to expose `CreateFileW` on Windows.
 - Removed the unused legacy Rust settings UI. The maintained settings app is the C# WPF project in `ui/BloxxiaStrap.UI`.
 - Fixed install detection ownership so the launcher and player paths can be collected safely.
 - Reduced launch overhead by walking the add-on folder once per launch instead of scanning it twice.
