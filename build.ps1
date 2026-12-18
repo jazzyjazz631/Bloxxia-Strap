@@ -3,6 +3,11 @@ New-Item -ItemType Directory -Force -Path 'outputs' | Out-Null
 cargo build --release --locked
 if ($LASTEXITCODE -ne 0) { throw "cargo build failed with exit code $LASTEXITCODE" }
 Copy-Item -Force 'target/release/bloxxia-strap.exe' 'outputs/bloxxia-strap.exe'
+dotnet publish 'ui/BloxxiaStrap.UI/BloxxiaStrap.UI.csproj' -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o 'outputs/ui-publish'
+if ($LASTEXITCODE -ne 0) { throw "C# settings UI publish failed with exit code $LASTEXITCODE" }
+$uiExe = 'outputs/ui-publish/BloxxiaStrap.UI.exe'
+if (-not (Test-Path $uiExe)) { throw 'C# settings executable was not produced.' }
+Copy-Item -Force $uiExe 'outputs/BloxxiaStrap.UI.exe'
 python tools/release_check.py outputs/bloxxia-strap.exe
 if ($LASTEXITCODE -ne 0) { throw "release check failed with exit code $LASTEXITCODE" }
 $nsis = Get-Command makensis -ErrorAction SilentlyContinue

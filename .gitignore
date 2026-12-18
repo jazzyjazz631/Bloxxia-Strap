@@ -1,5 +1,7 @@
 /target/
-/outputs/bloxxia-strap.exe
+/outputs/
+/ui/BloxxiaStrap.UI/bin/
+/ui/BloxxiaStrap.UI/obj/
 /config.json
 /bloxxia-strap.log
-/.bloxxia-strap-backup/
+/mods/

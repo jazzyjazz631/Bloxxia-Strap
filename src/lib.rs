@@ -6,5 +6,3 @@ pub mod logger;
 pub mod patcher;
 pub mod registry;
 pub mod settings;
-#[cfg(windows)]
-pub mod ui;

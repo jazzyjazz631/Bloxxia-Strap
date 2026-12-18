@@ -5,6 +5,7 @@ const BACKUP_DIR: &str = ".bloxxia-strap-backup";
 const CREATED_LIST: &str = ".created";
 
 pub fn apply(cfg: &Config, config_path: &Path, logger: &Logger) -> Result<(), String> {
+    if count_mod_files(cfg, config_path) == 0 { return Ok(()); }
     let client = config::resolve_client(cfg, config_path);
     if !client.is_file() { return Err(format!("client executable does not exist: {}", client.display())); }
     let target_dir = client.parent().ok_or_else(|| "client executable has no parent directory".to_string())?;

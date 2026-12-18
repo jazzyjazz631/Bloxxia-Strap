@@ -40,6 +40,20 @@ pub fn launch(cfg: &Config, config_path: &Path, uri: &str, logger: &Logger) -> R
     cmd.spawn().map(|_| ()).map_err(|e| format!("start {}: {e}", exe.display()))
 }
 
+pub fn open_settings(exe: &Path, config_path: &Path) -> Result<(), String> {
+    let ui = exe.with_file_name("BloxxiaStrap.UI.exe");
+    if !ui.is_file() { return Err(format!("settings UI not found: {}", ui.display())); }
+    std::process::Command::new(&ui).arg("--config").arg(config_path).spawn()
+        .map(|_| ()).map_err(|e| format!("start settings UI {}: {e}", ui.display()))
+}
+
+pub fn show_status(exe: &Path, config_path: &Path, message: &str) -> Result<(), String> {
+    let ui = exe.with_file_name("BloxxiaStrap.UI.exe");
+    if !ui.is_file() { return Err(format!("settings UI not found: {}", ui.display())); }
+    std::process::Command::new(&ui).arg("--config").arg(config_path).arg("--status").arg(message).spawn()
+        .map(|_| ()).map_err(|e| format!("start status window {}: {e}", ui.display()))
+}
+
 #[cfg(windows)]
 fn open_website(logger: &Logger) -> Result<(), String> {
     use std::ptr::null_mut;
