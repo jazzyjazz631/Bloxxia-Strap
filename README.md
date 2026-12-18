@@ -1,6 +1,6 @@
 # bloxxia-strap
 
-**GitHub description:** A lightweight Windows helper for Bloxxia Revival, with 2018–2023 web routing, 2024 launcher support, protocol links, install detection, and a native settings app.
+Lightweight Windows support for Bloxxia Revival, with web routing for 2018–2023, 2024 launcher integration, protocol links, install detection, and a native settings app.
 
 `bloxxia-strap` is a small, local launcher companion for Bloxxia Revival. Select a release era from 2018 through 2024: years 2018–2023 open [bloxxia.de](https://www.bloxxia.de/), while 2024 starts the installed `BloxxiaLauncher.exe`. It can register the `bloxxiaclient:` protocol for the current Windows user, detect known installation folders, and apply optional local file overlays for the 2024 player.
 
