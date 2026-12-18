@@ -41,7 +41,7 @@ public partial class MainWindow : Window
             _config = new JsonObject
             {
                 ["schema_version"] = 1, ["protocol"] = "bloxxiaclient",
-                ["client_year"] = 2024, ["client_exe"] = DetectPlayer() ?? "C:\\Path\\To\\BloxxiaPlayerBeta.exe",
+                ["client_year"] = 2024, ["client_exe"] = DetectPlayerForYear(2024) ?? "C:\\Path\\To\\BloxxiaPlayerBeta.exe",
                 ["launcher_exe"] = DetectLauncher(),
                 ["custom_cursor"] = true, ["theme"] = "light", ["previous_registry_command"] = null,
                 ["previous_registry_protocol"] = null, ["mods_dir"] = "mods",
@@ -59,6 +59,8 @@ public partial class MainWindow : Window
         ProtocolBox.Text = GetString("protocol", "bloxxiaclient");
         ThemeBox.SelectedValue = GetString("theme", "light");
         ApplyTheme(GetString("theme", "light"));
+        RefreshInstallPath();
+        RefreshAssetTargets();
         RefreshModsCount();
         RefreshProtocolStatus();
     }
@@ -121,9 +123,9 @@ public partial class MainWindow : Window
         }
         var (window, card, text, secondary, border, accent) = theme switch
         {
-            "dark" => ("#1C1C1E", "#2C2C2E", "#F5F5F7", "#98989D", "#3A3A3C", "#0A84FF"),
+            "dark" => ("#1C1C1E", "#2C2C2E", "#F5F5F7", "#98989D", "#3A3A3C", "#8FA8BC"),
             "classic" => ("#FFFFFF", "#FFFFFF", "#111111", "#444444", "#111111", "#111111"),
-            _ => ("#F5F5F7", "#FFFFFF", "#1D1D1F", "#6E6E73", "#D2D2D7", "#0071E3")
+            _ => ("#F5F5F7", "#FFFFFF", "#1D1D1F", "#6E6E73", "#D2D2D7", "#56758F")
         };
         SetBrush("WindowBg", window); SetBrush("CardBg", card); SetBrush("PrimaryText", text);
         SetBrush("SecondaryText", secondary); SetBrush("Hairline", border); SetBrush("Accent", accent);
@@ -152,7 +154,7 @@ public partial class MainWindow : Window
 
     private static OpenFileDialog ExecutablePicker(string title) => new() { Title = title, Filter = "Windows executable (*.exe)|*.exe|All files (*.*)|*.*", CheckFileExists = true };
     private void BrowseLauncher_Click(object sender, RoutedEventArgs e) { var d = ExecutablePicker("Select Bloxxia.exe or BloxxiaLauncher.exe"); d.FileName = "Bloxxia.exe"; if (d.ShowDialog(this) == true) LauncherPath.Text = d.FileName; }
-    private void BrowseClient_Click(object sender, RoutedEventArgs e) { var d = ExecutablePicker("Select the Bloxxia player executable"); if (d.ShowDialog(this) == true) ClientPath.Text = d.FileName; }
+    private void BrowseClient_Click(object sender, RoutedEventArgs e) { var d = ExecutablePicker("Select the Bloxxia player executable"); if (d.ShowDialog(this) == true) { ClientPath.Text = d.FileName; RefreshInstallPath(); RefreshAssetTargets(); } }
 
     private static string[] CandidateRoots() => new[] { Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "AppData", "Local") }.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     private static IEnumerable<string> KnownInstallRoots() => CandidateRoots().SelectMany(root => new[] { Path.Combine(root, "Bloxxia"), Path.Combine(root, "BloxxiaLauncher"), Path.Combine(root, "Bloxxia Revival"), Path.Combine(root, "Programs", "Bloxxia") }).Distinct(StringComparer.OrdinalIgnoreCase);
@@ -185,14 +187,120 @@ public partial class MainWindow : Window
         return null;
     }
     private static string? DetectLauncher() => FindExecutable(KnownInstallRoots(), "Bloxxia.exe", "BloxxiaLauncher.exe");
-    private static string? DetectPlayer() => FindExecutable(KnownInstallRoots(), "BloxxiaPlayerBeta.exe", "BloxxiaPlayer2024.exe", "BloxxiaPlayer2023.exe", "BloxxiaPlayer2022.exe", "RobloxPlayerBeta.exe");
+    private static string? DetectPlayerForYear(int year)
+    {
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var versions = Path.Combine(local, "Bloxxia", "Versions");
+        if (Directory.Exists(versions))
+        {
+            foreach (var versionDir in Directory.EnumerateDirectories(versions, "version-*", SearchOption.TopDirectoryOnly)
+                         .OrderByDescending(path => Directory.GetLastWriteTimeUtc(path)))
+            {
+                var yearDir = Path.Combine(versionDir, year.ToString());
+                if (!Directory.Exists(yearDir)) continue;
+                foreach (var name in new[] { $"BloxxiaPlayer{year}.exe", "BloxxiaPlayerBeta.exe", "RobloxPlayerBeta.exe" })
+                {
+                    var exact = Path.Combine(yearDir, name);
+                    if (File.Exists(exact)) return exact;
+                }
+            }
+        }
+        return FindExecutable(KnownInstallRoots(), $"BloxxiaPlayer{year}.exe");
+    }
+    private void YearBox_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (YearBox?.SelectedItem is not string value || !int.TryParse(value, out var year)) return;
+        var detected = DetectPlayerForYear(year);
+        ClientPath.Text = detected ?? string.Empty;
+        if (detected is null) StatusText.Text = $"No {year} client is installed under Bloxxia\\Versions.";
+        RefreshInstallPath();
+        RefreshAssetTargets();
+    }
+    private void RefreshInstallPath()
+    {
+        if (InstallPathText is null) return;
+        var player = ClientPath?.Text;
+        var yearDir = string.IsNullOrWhiteSpace(player) ? null : Path.GetDirectoryName(Path.GetFullPath(player));
+        InstallPathText.Text = yearDir is not null && Directory.Exists(yearDir)
+            ? $"Target: {yearDir}"
+            : "Choose an installed player from LocalAppData\\Bloxxia\\Versions\\version-*\\year";
+    }
     private void Detect_Click(object sender, RoutedEventArgs e)
     {
         var launcher = DetectLauncher();
         if (launcher != null) LauncherPath.Text = launcher;
-        var player = DetectPlayer();
-        if (player != null) ClientPath.Text = player;
+        var year = int.TryParse(YearBox.SelectedItem?.ToString(), out var selectedYear) ? selectedYear : 2024;
+        var player = DetectPlayerForYear(year);
+        ClientPath.Text = player ?? string.Empty;
+        RefreshInstallPath();
+        RefreshAssetTargets();
         StatusText.Text = launcher == null && player == null ? "No known install found. Choose the files manually." : "Detected available Bloxxia files";
+    }
+
+    private string? SelectedYearDirectory()
+    {
+        var client = ClientPath.Text.Trim();
+        try { return File.Exists(client) ? Path.GetDirectoryName(Path.GetFullPath(client)) : null; }
+        catch (ArgumentException) { return null; }
+        catch (NotSupportedException) { return null; }
+        catch (PathTooLongException) { return null; }
+    }
+    private void ClientPath_Changed(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    {
+        RefreshInstallPath();
+        RefreshAssetTargets();
+    }
+    private void RefreshAssetTargets()
+    {
+        if (CursorTargetBox is null || FontTargetBox is null) return;
+        var yearDir = SelectedYearDirectory();
+        var textures = yearDir is null ? null : Path.Combine(yearDir, "content", "textures");
+        var fonts = yearDir is null ? null : Path.Combine(yearDir, "content", "fonts");
+        try
+        {
+            CursorTargetBox.ItemsSource = textures is not null && Directory.Exists(textures)
+                ? Directory.EnumerateFiles(textures, "*Cursor*.png", SearchOption.TopDirectoryOnly).Select(Path.GetFileName).OrderBy(n => n).ToArray()
+                : Array.Empty<string>();
+            FontTargetBox.ItemsSource = fonts is not null && Directory.Exists(fonts)
+                ? Directory.EnumerateFiles(fonts).Where(path => Path.GetExtension(path).Equals(".ttf", StringComparison.OrdinalIgnoreCase) || Path.GetExtension(path).Equals(".otf", StringComparison.OrdinalIgnoreCase)).Select(Path.GetFileName).OrderBy(n => n).ToArray()
+                : Array.Empty<string>();
+        }
+        catch (IOException) { CursorTargetBox.ItemsSource = Array.Empty<string>(); FontTargetBox.ItemsSource = Array.Empty<string>(); }
+        catch (UnauthorizedAccessException) { CursorTargetBox.ItemsSource = Array.Empty<string>(); FontTargetBox.ItemsSource = Array.Empty<string>(); }
+        if (CursorTargetBox.Items.Count > 0) CursorTargetBox.SelectedIndex = 0;
+        if (FontTargetBox.Items.Count > 0) FontTargetBox.SelectedIndex = 0;
+    }
+    private void YearAssetBox_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e) => RefreshAssetTargets();
+    private void ChooseCursor_Click(object sender, RoutedEventArgs e)
+    {
+        if (CursorTargetBox.SelectedItem is not string target) { StatusText.Text = "Choose an installed year with cursor textures first."; return; }
+        var dialog = new OpenFileDialog { Title = "Choose a replacement cursor image", Filter = "PNG image (*.png)|*.png", CheckFileExists = true };
+        if (dialog.ShowDialog(this) != true) return;
+        StoreAssetOverlay(dialog.FileName, Path.Combine("content", "textures", target));
+    }
+    private void ChooseFont_Click(object sender, RoutedEventArgs e)
+    {
+        if (FontTargetBox.SelectedItem is not string target) { StatusText.Text = "Choose an installed year with fonts first."; return; }
+        var extension = Path.GetExtension(target);
+        var dialog = new OpenFileDialog { Title = "Choose a replacement font", Filter = $"Font file (*{extension})|*{extension}", CheckFileExists = true };
+        if (dialog.ShowDialog(this) != true) return;
+        StoreAssetOverlay(dialog.FileName, Path.Combine("content", "fonts", target));
+    }
+    private void StoreAssetOverlay(string source, string relativeTarget)
+    {
+        try
+        {
+            var modsDirectory = ResolveModsDirectory();
+            var destination = Path.Combine(modsDirectory, relativeTarget);
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            var backup = Path.Combine(modsDirectory, ".bloxxia-strap-backup", relativeTarget);
+            Directory.CreateDirectory(Path.GetDirectoryName(backup)!);
+            if (File.Exists(destination) && !File.Exists(backup)) File.Copy(destination, backup);
+            File.Copy(source, destination, true);
+            RefreshModsCount();
+            StatusText.Text = $"Saved overlay: {relativeTarget}";
+        }
+        catch (Exception ex) { StatusText.Text = "Could not save overlay: " + ex.Message; }
     }
 
     private string CorePath => Path.Combine(AppContext.BaseDirectory, "bloxxia-strap.exe");
@@ -214,6 +322,7 @@ public partial class MainWindow : Window
         while (pending.Count > 0)
         {
             var (directory, depth) = pending.Pop();
+            if (string.Equals(Path.GetFileName(directory), ".bloxxia-strap-backup", StringComparison.OrdinalIgnoreCase)) continue;
             if (depth > 32) continue;
             foreach (var file in Directory.EnumerateFiles(directory))
             {
