@@ -2,7 +2,7 @@
 mod gfx;
 mod layout;
 
-use crate::{config::{self, Config}, logger::Logger, patcher, registry, settings};
+use crate::{config::{self, Config}, launcher, logger::Logger, patcher, registry, settings};
 use gfx::*;
 use layout::{build, Dot, Elem, BK};
 use std::{path::PathBuf, ptr::{null, null_mut}};
