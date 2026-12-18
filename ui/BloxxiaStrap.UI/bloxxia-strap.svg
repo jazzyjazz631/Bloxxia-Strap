@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title">
-  <title id="title">Bloxxia Strap</title>
-  <rect x="8" y="8" width="240" height="240" rx="54" fill="#0071E3"/>
-  <path fill="#fff" fill-rule="evenodd" d="M72 48h69c36 0 57 19 57 49 0 21-11 36-31 43 25 6 39 22 39 47 0 34-24 53-64 53H72V48zm39 31v47h27c15 0 24-9 24-24 0-14-9-23-25-23h-26zm0 77v52h31c18 0 28-9 28-26 0-16-10-26-29-26h-30z"/>
+  <title id="title">Bloxxia Strap bolt</title>
+  <rect x="12" y="12" width="232" height="232" rx="54" fill="#111111"/>
+  <path d="M145 42 79 137h45l-13 77 67-103h-47z" fill="#FFFFFF"/>
 </svg>
