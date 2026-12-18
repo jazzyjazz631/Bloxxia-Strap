@@ -1,5 +1,5 @@
 Unicode true
-!define SOURCE_ROOT "${__FILEDIR__}\.."
+!define SOURCE_ROOT ".."
 Name "Bloxxia Strap"
 OutFile "${SOURCE_ROOT}\outputs\bloxxia-strap-setup.exe"
 Icon "${SOURCE_ROOT}\ui\BloxxiaStrap.UI\bloxxia-strap.ico"
