@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">Bloxxia Strap</title>
+  <rect x="12" y="12" width="232" height="232" rx="34" fill="#30383D"/>
+  <path d="M52 119h152v32H52z" fill="#B69A70"/>
+  <rect x="88" y="66" width="80" height="124" rx="15" fill="#30383D" stroke="#E9E2D6" stroke-width="12"/>
+  <path d="M128 81v47h37" fill="none" stroke="#E9E2D6" stroke-linecap="square" stroke-linejoin="round" stroke-width="12"/>
+</svg>

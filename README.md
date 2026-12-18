@@ -1,54 +1,45 @@
-# bloxxia-strap
+<div align="center">
+  <img src="ui/BloxxiaStrap.UI/bloxxia-strap.svg" alt="Bloxxia Strap logo" width="112" height="112">
+  <h1>Bloxxia Strap</h1>
+  <p>A small, local Windows desktop companion for Bloxxia Revival.</p>
+  <p><a href="https://github.com/jazzyjazz631/Bloxxia-Strap/actions/workflows/windows-build.yml"><img src="https://github.com/jazzyjazz631/Bloxxia-Strap/actions/workflows/windows-build.yml/badge.svg" alt="Windows build"></a></p>
+</div>
 
-Lightweight Windows support for Bloxxia Revival, with web routing for 2018–2023, 2024 launcher integration, protocol links, install detection, and a native settings app.
-
-`bloxxia-strap` is a small, local launcher companion for Bloxxia Revival. Select a release era from 2018 through 2024: years 2018–2023 open [bloxxia.de](https://www.bloxxia.de/), while 2024 starts the installed `BloxxiaLauncher.exe`. It can register the `bloxxiaclient:` protocol for the current Windows user, detect known installation folders, and apply optional local file overlays for the 2024 player.
-
-The core launcher and protocol handling are written in Rust. The settings editor is a separate C# WPF app with no third-party packages. Python is used for a small release artifact checker. PowerShell coordinates builds, and NSIS packages a per-user installer. There is no telemetry, updater, Electron shell, or FastFlags editor.
+Bloxxia Strap connects Bloxxia links to the right client, keeps launch settings in one place, and can apply local file overlays. The Rust core handles launches and the `bloxxiaclient:` protocol. A native C# / WPF app manages settings. It has no telemetry or auto-updater.
 
 ## Features
 
-- Pick a Bloxxia release from 2018 through 2024.
-- Route 2018–2023 to the Bloxxia website and 2024 to its installed launcher.
-- Detect known Bloxxia player and launcher files under user profile install roots.
-- Register and safely restore the `bloxxiaclient` protocol for the current Windows user.
-- Optionally overlay files from `mods_dir` into the 2024 player folder, with first-write backups and restore support in the Rust core.
-- Configure the player path, launcher path, release year, protocol, add-on folder, and launch arguments in the C# settings app.
-- Store settings and logs next to the executable by default, independent of the current working directory.
-- Redact URI contents in logs and launch processes without passing command text through a shell.
+- Choose a release era from 2018 through 2024. Years 2018–2023 open the Bloxxia website; 2024 starts the selected launcher executable.
+- Detect Bloxxia executables under standard per-user install folders, including `%LOCALAPPDATA%\Bloxxia\Bloxxia.exe`, and choose other paths manually.
+- Register and safely restore the `bloxxiaclient:` handler for the current Windows user. It never writes to HKLM and refuses to replace a handler that changed after registration.
+- Overlay files from `mods/` onto the selected player folder. Empty folders skip overlay work. First-write backups can be restored with one action.
+- Use a desktop settings app with Light, Dark, Classic monochrome, and System themes.
+- See protocol health and mod file count, open the mods folder or local log, and check launch routing with a dry run.
+- Keep settings and logs next to the executable by default. Relative paths resolve from the config file.
 
-Only use add-on files allowed by the Bloxxia team. This tool does not bypass client integrity checks.
+Use only add-on files allowed by the Bloxxia team. This app does not bypass client integrity checks or modify client engine settings.
+
+## Download and install
+
+See the [GitHub Releases](https://github.com/jazzyjazz631/Bloxxia-Strap/releases) page for current downloads. Version tags pushed after this update will publish the core, settings app, and per-user installer together. The installer does not require administrator rights and adds Start Menu and desktop shortcuts.
 
 ## Build on Windows
 
-Install the stable Rust toolchain, .NET 8 SDK, Python 3, and NSIS. From PowerShell in the repository root, run:
+Install the stable Rust toolchain, .NET 8 SDK, Python 3, and NSIS. From PowerShell in the repository root:
 
 ```powershell
 ./build.ps1
 ```
 
-Build outputs go to `outputs/`:
+The script runs the Rust unit tests, builds the Rust launcher, builds and publishes the WPF app, checks the config and executable, and creates the installer when NSIS is installed. Outputs are placed in `outputs/`:
 
-- `bloxxia-strap.exe`: Rust launcher and protocol handler.
-- `BloxxiaStrap.UI.exe`: self-contained x64 C# settings app.
-- `bloxxia-strap-setup.exe`: optional per-user installer when NSIS is installed.
+- `bloxxia-strap.exe`: headless Rust protocol handler and launcher core.
+- `BloxxiaStrap.UI.exe`: self-contained x64 desktop settings app.
+- `bloxxia-strap-setup.exe`: per-user installer.
 
-The Python checker validates the config sample and Rust executable PE format. It is a packaging sanity check, not a substitute for running the program on Windows.
+## Launch and protocol commands
 
-## GitHub builds and Releases
-
-Pushes to `main` or `master` and pull requests build Windows artifacts in GitHub Actions. To publish a GitHub Release from a terminal, push a version tag after committing the source:
-
-```powershell
-git tag v0.3.0
-git push origin v0.3.0
-```
-
-A pushed `v*` tag builds the executable, settings app, and installer, then attaches all three to a GitHub Release with generated notes. The workflow does not commit binaries back into the source branch.
-
-## Run
-
-Run the settings app directly or start `bloxxia-strap.exe` with no arguments. Save settings, then use **Open Bloxxia**. The Rust executable accepts:
+Open the settings app or run `bloxxia-strap.exe` with no arguments. Save settings, then choose **Open Bloxxia**. The Rust executable accepts:
 
 ```text
 bloxxia-strap.exe [--config PATH] [--dry-run] <bloxxiaclient://...>
@@ -59,42 +50,24 @@ bloxxia-strap.exe [--config PATH] --restore-mods
 bloxxia-strap.exe [--help] [--version]
 ```
 
-`--dry-run` prints resolved paths and a redacted URI without launching or writing the config. The settings editor accepts `--config PATH`; the Rust app also supports `--settings` as an alias for opening it. Exit codes are `0` success, `64` usage error, `70` runtime error, and `78` configuration or settings error.
+`--dry-run` prints the resolved client and launcher paths, era route, and a redacted URI without launching or writing the config. Exit codes are `0` success, `64` usage error, `70` runtime error, and `78` configuration or settings error.
 
-## Config schema
+## Configuration
 
-The version 1 `config.json` is created beside the executable on first use. Relative paths resolve against the config file directory.
+`config.json` is created next to the executable on first use. Relative paths resolve from the config file directory. `config.example.json` shows the supported fields. The schema version remains `1`; the optional `theme` field defaults to `light` when reading older files.
 
-```json
-{
-  "schema_version": 1,
-  "protocol": "bloxxiaclient",
-  "client_year": 2024,
-  "client_exe": "C:\\Path\\To\\BloxxiaPlayerBeta.exe",
-  "launcher_exe": "C:\\Path\\To\\BloxxiaLauncher.exe",
-  "custom_cursor": true,
-  "previous_registry_command": null,
-  "previous_registry_protocol": null,
-  "mods_dir": "mods",
-  "backup_mods": true,
-  "log_enabled": true,
-  "extra_args": []
-}
-```
+## Build and release automation
 
-`previous_registry_command` and `previous_registry_protocol` are managed by protocol registration and allow restoring the previous per-user handler. FastFlags are not part of this schema.
+GitHub Actions runs on pushes, pull requests, manual runs, and `v*` tags. It builds and tests Rust, publishes the .NET app, packages the per-user installer, and uploads release artifacts. Pushing a version tag publishes the three Windows files to a GitHub Release.
 
-## Source map and extension points
+## Project layout
 
-- `src/main.rs`: CLI parsing, exit codes, DPI awareness, command orchestration.
-- `src/config.rs`: `Config`, defaults, validation, migration, path resolution, atomic JSON save.
-- `src/registry.rs`: `Status`, registration, previous-handler backup and conditional restore.
-- `src/patcher.rs`: recursive overlay, first-write backup, restore, and overlay file count.
-- `src/launcher.rs`: argument quoting, URI redaction, web/2024 routing, settings process startup.
-- `src/settings.rs`: install detection, argument parsing, UTC log formatting.
-- `src/logger.rs`: append-only local timestamped log and bounded tail reader.
-- `ui/BloxxiaStrap.UI/`: independent .NET 8 WPF settings editor. It edits the version 1 JSON config and invokes the Rust core with explicit arguments.
-- `tools/release_check.py`: standard-library-only release validation.
-- `build.ps1`, `.github/workflows/windows-build.yml`, `installer/bloxxia-strap.nsi`: local build, CI/release publishing, and per-user setup.
+- `src/`: Rust CLI, launch routing, protocol registration, logging, detection, and overlay/restore logic.
+- `ui/BloxxiaStrap.UI/`: native .NET 8 WPF desktop settings app and logo assets.
+- `tests/`: Rust integration tests for detection, overlays, restoration, and logging.
+- `tools/release_check.py`: config and Windows executable checks.
+- `build.ps1`, `.github/workflows/windows-build.yml`, `installer/bloxxia-strap.nsi`: local build, CI, and per-user installer.
 
-The settings UI follows a restrained system-settings style: light neutral surfaces, blue primary actions, Segoe UI typography, rounded grouped sections, and Per-Monitor V2 DPI awareness. Keep that visual language for future settings pages and dialogs.
+## Design and code provenance
+
+The settings layout and release flow borrow general usability ideas from open-source launcher projects. No third-party source code or assets were copied into this repository. See `NOTICE.md` for the projects reviewed and license notes.

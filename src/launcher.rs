@@ -29,7 +29,7 @@ pub fn launch(cfg: &Config, config_path: &Path, uri: &str, logger: &Logger) -> R
         Some(path) if path.is_file() => path,
         Some(path) => return Err(format!("Bloxxia launcher executable does not exist: {}", path.display())),
         None => {
-            return Err("Bloxxia Launcher was not detected. Open Settings and use Detect or choose BloxxiaLauncher.exe.".into());
+            return Err("Bloxxia was not detected. Open Settings and choose Bloxxia.exe or BloxxiaLauncher.exe.".into());
         }
     };
     let cwd = exe.parent().ok_or_else(|| "launcher executable has no parent directory".to_string())?;

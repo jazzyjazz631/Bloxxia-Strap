@@ -5,6 +5,7 @@
   "client_year": 2024,
   "launcher_exe": "C:\\Path\\To\\BloxxiaLauncher.exe",
   "custom_cursor": true,
+  "theme": "light",
   "previous_registry_command": null,
   "previous_registry_protocol": null,
   "mods_dir": "mods",

@@ -10,6 +10,8 @@ pub struct Config {
     pub client_year: u16,
     #[serde(default = "yes")]
     pub custom_cursor: bool,
+    #[serde(default = "default_theme")]
+    pub theme: String,
     #[serde(default)]
     pub launcher_exe: Option<String>,
     #[serde(default)]
@@ -29,6 +31,7 @@ pub struct Config {
 fn yes() -> bool { true }
 fn default_mods_dir() -> String { "mods".into() }
 fn default_client_year() -> u16 { 2024 }
+fn default_theme() -> String { "light".into() }
 
 impl Config {
     pub fn defaults() -> Self {
@@ -38,6 +41,7 @@ impl Config {
             client_exe: r"C:\Path\To\BloxxiaPlayerBeta.exe".into(),
             client_year: 2024,
             custom_cursor: true,
+            theme: default_theme(),
             launcher_exe: None,
             previous_registry_command: None,
             previous_registry_protocol: None,
@@ -55,6 +59,7 @@ impl Config {
         }
         if self.client_exe.trim().is_empty() { return Err("client_exe cannot be empty".into()); }
         if !(2018..=2024).contains(&self.client_year) { return Err("client_year must be between 2018 and 2024".into()); }
+        if !matches!(self.theme.as_str(), "light" | "dark" | "classic" | "system") { return Err("theme must be light, dark, classic, or system".into()); }
         if self.launcher_exe.as_ref().is_some_and(|p| p.trim().is_empty()) { return Err("launcher_exe must be empty or a file path".into()); }
         if self.previous_registry_protocol.as_ref().is_some_and(|p| p.is_empty()) { return Err("previous_registry_protocol cannot be empty".into()); }
         if self.previous_registry_protocol.as_deref().is_some_and(|p| p != self.protocol.as_str()) {
