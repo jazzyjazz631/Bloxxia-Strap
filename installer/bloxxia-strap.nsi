@@ -1,8 +1,9 @@
 Unicode true
+!define SOURCE_ROOT "${__FILEDIR__}\.."
 Name "Bloxxia Strap"
-OutFile "outputs\bloxxia-strap-setup.exe"
-Icon "ui\BloxxiaStrap.UI\bloxxia-strap.ico"
-UninstallIcon "ui\BloxxiaStrap.UI\bloxxia-strap.ico"
+OutFile "${SOURCE_ROOT}\outputs\bloxxia-strap-setup.exe"
+Icon "${SOURCE_ROOT}\ui\BloxxiaStrap.UI\bloxxia-strap.ico"
+UninstallIcon "${SOURCE_ROOT}\ui\BloxxiaStrap.UI\bloxxia-strap.ico"
 InstallDir "$LOCALAPPDATA\Programs\Bloxxia Strap"
 RequestExecutionLevel user
 ShowInstDetails show
@@ -15,9 +16,9 @@ UninstPage instfiles
 
 Section "Install"
   SetOutPath "$INSTDIR"
-  File "outputs\bloxxia-strap.exe"
-  File "outputs\BloxxiaStrap.UI.exe"
-  File /oname=config.example.json "config.example.json"
+  File "${SOURCE_ROOT}\outputs\bloxxia-strap.exe"
+  File "${SOURCE_ROOT}\outputs\BloxxiaStrap.UI.exe"
+  File /oname=config.example.json "${SOURCE_ROOT}\config.example.json"
   CreateDirectory "$SMPROGRAMS\Bloxxia Strap"
   CreateShortcut "$SMPROGRAMS\Bloxxia Strap\Settings.lnk" "$INSTDIR\BloxxiaStrap.UI.exe"
   CreateShortcut "$DESKTOP\Bloxxia Strap.lnk" "$INSTDIR\BloxxiaStrap.UI.exe"
@@ -42,3 +43,4 @@ Section "Uninstall"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
 SectionEnd
+
