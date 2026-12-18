@@ -1,42 +1,83 @@
 # bloxxia-strap
 
-Small Rust protocol-handler wrapper for Windows. It has no GUI, telemetry, updater, or bundled runtime. Part 1 keeps the launcher, configuration, registry, patching, logging, and process launch code in separate modules for Part 2 extension.
+Lightweight Windows launcher and URI helper for Bloxxia Revival, covering 2018 through 2024. Releases 2018 to 2023 open the Bloxxia website. Release 2024 launches the installed Bloxxia Launcher. The app includes a small native settings window and optional file overlays for the 2024 client.
 
-## Build
+**GitHub repository description:** `A lightweight Windows helper for Bloxxia Revival 2018-2024, with era selection, 2024 launcher support, local install detection, and a native settings app.`
 
-On Windows with Rust installed:
+The app is written in Rust and uses Win32 directly. PowerShell builds the installer, NSIS provides the per-user installer script, and Python validates the packaged executable. Those tools add no runtime dependencies.
+
+## Features
+
+- Pick a Bloxxia release from 2018 through 2024.
+- Open `bloxxia.de` for 2018 to 2023. Open `BloxxiaLauncher.exe` for 2024.
+- Detect player and launcher files under known user profile folders.
+- Register and restore the `bloxxiaclient` protocol for the current Windows user.
+- Apply optional file overlays to the 2024 player folder, with backups and restore.
+- Use a native settings editor with soft hover transitions and an optional hand cursor on controls.
+- No FastFlags, .NET runtime, Electron, telemetry, app network requests, or auto-updater.
+
+The optional overlay feature does not bypass Bloxxia integrity checks. Only use files allowed by the Bloxxia team.
+
+## Build and installer
+
+Install Rust, Python 3, and NSIS on Windows. Run in PowerShell:
 
 ```powershell
-cargo build --release
-New-Item -ItemType Directory -Force .\outputs | Out-Null
-Copy-Item target/release/bloxxia-strap.exe .\outputs\bloxxia-strap.exe
+./build.ps1
 ```
 
-Or run `./build.ps1` in PowerShell to build and copy the executable to `outputs/`.
+This builds the x64 release binary, checks the PE format and config sample, then compiles `installer/bloxxia-strap.nsi` when `makensis` is installed. Outputs are placed in `outputs/`.
 
-The release profile enables LTO, size optimization, one codegen unit, and symbol stripping. Per-Monitor V2 DPI awareness is declared at process start; Part 1 intentionally renders no native UI.
+## Use
 
-## Setup and use
-
-On first run, `config.json` is created next to `bloxxia-strap.exe`, independent of the current working directory. Edit `client_exe` to the installed Bloxxia player executable. Relative executable paths are resolved relative to `config.json`; the default remains the requested placeholder path. Place optional overlay files under `mods/` next to the config.
+Run `bloxxia-strap.exe` or `--settings` to open Settings, choose a year, review the detected paths, and press Save. `Open Bloxxia` opens the selected web release or the 2024 launcher.
 
 ```text
 bloxxia-strap.exe --register
-bloxxia-strap.exe "bloxxia-player://..."
+bloxxia-strap.exe "bloxxiaclient://..."
 bloxxia-strap.exe --unregister
 ```
 
-`--config PATH` selects another config file. `--dry-run URI` prints the resolved target and redacted URI without patching or launching. `extra_args` are passed as separate process arguments before the original URI. The wrapper uses direct process spawning, never a shell.
+Options include `--config PATH`, `--dry-run URI`, `--help`, and `--version`. The config and log default to the executable's directory, independent of the current working directory. URI contents are redacted in logs. The launcher is started with direct process arguments, without a shell.
 
-`previous_registry_command` records the prior HKCU URL command on registration. Unregister restores it; if no prior command existed, only the registered command key is deleted. If another program changed the handler after registration, unregister refuses to overwrite that change.
+## Config
 
-## Extension points
+The versioned `config.json` schema is:
 
-- `config.rs`: versioned settings, validation, defaults, and atomic persistence.
-- `registry.rs`: per-user protocol registration and restoration.
-- `patcher.rs`: FastFlags JSON merge and recursive mod overlay with first-write backups.
-- `launcher.rs`: argument quoting, URI redaction, working directory, and process spawn.
-- `logger.rs`: timestamped append-only log beside the executable.
-- `main.rs`: CLI parsing, orchestration, and exit codes.
+```json
+{
+  "schema_version": 1,
+  "protocol": "bloxxiaclient",
+  "client_year": 2024,
+  "client_exe": "C:\\Path\\To\\BloxxiaPlayerBeta.exe",
+  "launcher_exe": "C:\\Path\\To\\BloxxiaLauncher.exe",
+  "custom_cursor": true,
+  "previous_registry_command": null,
+  "previous_registry_protocol": null,
+  "mods_dir": "mods",
+  "backup_mods": true,
+  "log_enabled": true,
+  "extra_args": []
+}
+```
 
-Exit codes: `0` success, `64` usage, `70` runtime/OS operation failure, `78` configuration failure.
+Existing config files gain defaults for `client_year` and `custom_cursor`. FastFlags fields are ignored when loading older configs and are removed on the next save.
+
+## Project layout
+
+- `src/config.rs`: settings schema, detection defaults, validation, atomic save.
+- `src/settings.rs`: install discovery, argument parsing, log formatting.
+- `src/registry.rs`: per-user protocol backup, registration, and restore.
+- `src/patcher.rs`: recursive overlay, backups, restore, and file count.
+- `src/launcher.rs`: web and 2024 launch routing.
+- `src/ui/`: Win32 drawing, controls, transitions, and settings pages.
+- `build.ps1`: release and installer build.
+- `installer/bloxxia-strap.nsi`: per-user setup and uninstall.
+- `tools/release_check.py`: executable and config validation.
+
+## Exit codes
+
+- `0`: success
+- `64`: command usage error
+- `70`: runtime or Windows operation failure
+- `78`: configuration or settings window failure

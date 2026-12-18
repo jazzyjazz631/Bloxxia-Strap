@@ -1,11 +1,12 @@
 {
   "schema_version": 1,
-  "protocol": "bloxxia-player",
-  "client_exe": "C:\\Path\\To\\RobloxPlayerBeta.exe",
+  "protocol": "bloxxiaclient",
+  "client_exe": "C:\\Path\\To\\BloxxiaPlayerBeta.exe",
+  "client_year": 2024,
+  "launcher_exe": "C:\\Path\\To\\BloxxiaLauncher.exe",
+  "custom_cursor": true,
   "previous_registry_command": null,
-  "fast_flags": {
-    "DFIntTaskSchedulerTargetFps": 144
-  },
+  "previous_registry_protocol": null,
   "mods_dir": "mods",
   "backup_mods": true,
   "log_enabled": true,

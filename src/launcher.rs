@@ -22,11 +22,35 @@ pub fn redact_uri(uri: &str) -> String {
 }
 
 pub fn launch(cfg: &Config, config_path: &Path, uri: &str, logger: &Logger) -> Result<(), String> {
-    let client = config::resolve_client(cfg, config_path);
-    if !client.is_file() { return Err(format!("client executable does not exist: {}", client.display())); }
-    let cwd = client.parent().ok_or_else(|| "client executable has no parent directory".to_string())?;
-    let mut cmd = Command::new(&client);
-    cmd.current_dir(cwd).args(&cfg.extra_args).arg(uri);
-    logger.info(&format!("starting {} with {}", client.display(), redact_uri(uri)));
-    cmd.spawn().map(|_| ()).map_err(|e| format!("start {}: {e}", client.display()))
+    if cfg.client_year < 2024 {
+        return open_website(logger);
+    }
+    let exe = match config::resolve_launcher(cfg, config_path) {
+        Some(path) if path.is_file() => path,
+        Some(path) => return Err(format!("Bloxxia launcher executable does not exist: {}", path.display())),
+        None => {
+            return Err("Bloxxia Launcher was not detected. Open Settings and use Detect or choose BloxxiaLauncher.exe.".into());
+        }
+    };
+    let cwd = exe.parent().ok_or_else(|| "launcher executable has no parent directory".to_string())?;
+    let mut cmd = Command::new(&exe);
+    cmd.current_dir(cwd).args(&cfg.extra_args);
+    if !uri.is_empty() { cmd.arg(uri); }
+    logger.info(&format!("starting {} with {}", exe.display(), redact_uri(uri)));
+    cmd.spawn().map(|_| ()).map_err(|e| format!("start {}: {e}", exe.display()))
 }
+
+#[cfg(windows)]
+fn open_website(logger: &Logger) -> Result<(), String> {
+    use std::ptr::null_mut;
+    use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
+    let verb: Vec<u16> = "open\0".encode_utf16().collect();
+    let url: Vec<u16> = "https://www.bloxxia.de/\0".encode_utf16().collect();
+    let result = unsafe { ShellExecuteW(null_mut(), verb.as_ptr(), url.as_ptr(), std::ptr::null(), std::ptr::null(), SW_SHOWNORMAL) };
+    if result as isize <= 32 { return Err(format!("could not open bloxxia.de (ShellExecuteW returned {})", result as isize)); }
+    logger.info("opened bloxxia.de for a web-based release");
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn open_website(_: &Logger) -> Result<(), String> { Err("opening the Bloxxia site is available on Windows only".into()) }

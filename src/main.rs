@@ -1,3 +1,4 @@
+#![cfg_attr(windows, windows_subsystem = "windows")]
 use bloxxia_strap::{config, launcher, logger, patcher, registry};
 use std::{env, path::PathBuf, process};
 
@@ -10,12 +11,12 @@ enum Action {
     Run(String),
     Register,
     Unregister,
-    Help,
-    Version,
+    Settings,
 }
 
 fn main() {
     set_dpi_awareness();
+    sys::attach_console();
     let exe = match env::current_exe() {
         Ok(p) => p,
         Err(e) => fail(EX_SOFTWARE, format!("cannot resolve executable path: {e}")),
@@ -34,6 +35,7 @@ fn main() {
             "--dry-run" => dry_run = true,
             "--help" | "-h" => { print_help(); return; }
             "--version" | "-V" => { println!("bloxxia-strap {}", env!("CARGO_PKG_VERSION")); return; }
+            "--settings" => positional.push(arg),
             "--register" => positional.push(arg),
             "--unregister" => positional.push(arg),
             s if s.starts_with('-') => fail(EX_USAGE, format!("unknown option: {s}")),
@@ -41,22 +43,36 @@ fn main() {
         }
     }
     let action = match positional.as_slice() {
-        [] => fail(EX_USAGE, "no URI supplied"),
+        [] => Action::Settings,
+        [a] if a == "--settings" => Action::Settings,
         [a] if a == "--register" => Action::Register,
         [a] if a == "--unregister" => Action::Unregister,
         [uri] => Action::Run(uri.clone()),
         _ => fail(EX_USAGE, "expected one URI or one management command"),
     };
+    if dry_run && !matches!(action, Action::Run(_)) { fail(EX_USAGE, "--dry-run requires a URI"); }
+
+    if matches!(action, Action::Settings) {
+        if dry_run { fail(EX_USAGE, "--dry-run needs a URI"); }
+        if let Err(e) = sys::open_settings(exe.clone(), config_path.clone(), exe_dir.to_path_buf()) {
+            logger::Logger::new(exe_dir, true).error(&format!("settings error: {e}"));
+            fail(EX_CONFIG, format!("settings: {e}"));
+        }
+        return;
+    }
 
     let loaded = if dry_run && !config_path.exists() {
-        let cfg = config::Config::defaults();
+        let cfg = config::defaults_for_user();
         cfg.validate().map(|_| cfg).map_err(|e| e.to_string())
     } else {
         config::load_or_create(&config_path)
     };
     let mut cfg = match loaded {
         Ok(c) => c,
-        Err(e) => fail(EX_CONFIG, format!("configuration error: {e}")),
+        Err(e) => {
+            logger::Logger::new(exe_dir, true).error(&format!("configuration error: {e}"));
+            fail(EX_CONFIG, format!("configuration error: {e}"));
+        }
     };
     let logger = logger::Logger::new(exe_dir, cfg.log_enabled);
     match action {
@@ -66,16 +82,21 @@ fn main() {
             }
             if dry_run {
                 println!("client_exe={}", config::resolve_client(&cfg, &config_path).display());
+                println!("launcher_exe={}", config::resolve_launcher(&cfg, &config_path).map(|p| p.display().to_string()).unwrap_or_else(|| "(not detected)".into()));
                 println!("uri={}", launcher::redact_uri(&uri));
                 return;
             }
             logger.info(&format!("launch requested: {}", launcher::redact_uri(&uri)));
-            if let Err(e) = patcher::apply(&cfg, &config_path, &logger) {
-                logger.error(&format!("patch step failed: {e}"));
-                fail(EX_SOFTWARE, e);
+            if cfg.client_year == 2024 {
+                if let Err(e) = patcher::apply(&cfg, &config_path, &logger) {
+                    logger.error(&format!("patch step failed: {e}"));
+                    let _ = sys::show_status(exe.clone(), config_path.clone(), exe_dir.to_path_buf(), e.clone());
+                    fail(EX_SOFTWARE, e);
+                }
             }
             if let Err(e) = launcher::launch(&cfg, &config_path, &uri, &logger) {
                 logger.error(&format!("launch failed: {e}"));
+                let _ = sys::show_status(exe.clone(), config_path.clone(), exe_dir.to_path_buf(), e.clone());
                 fail(EX_SOFTWARE, e);
             }
         }
@@ -95,7 +116,7 @@ fn main() {
             logger.info(&format!("unregistered protocol {}", cfg.protocol));
             println!("Unregistered {}.", cfg.protocol);
         }
-        Action::Help | Action::Version => unreachable!(),
+        Action::Settings => unreachable!(),
     }
 }
 
@@ -105,7 +126,7 @@ fn fail(code: i32, message: impl std::fmt::Display) -> ! {
 }
 
 fn print_help() {
-    println!("bloxxia-strap — lightweight Bloxxia protocol wrapper\n\nUSAGE:\n  bloxxia-strap.exe [OPTIONS] <URI>\n  bloxxia-strap.exe [OPTIONS] --register | --unregister\n\nOPTIONS:\n  --config <PATH>  Use an alternate config.json\n  --dry-run        Resolve and print launch target without changing files or launching\n  -h, --help       Show help\n  -V, --version    Show version\n\nThe default config.json and log are beside the executable.");
+    println!("bloxxia-strap - lightweight Bloxxia protocol wrapper\n\nUSAGE:\n  bloxxia-strap.exe [OPTIONS] <URI>\n  bloxxia-strap.exe [OPTIONS] --register | --unregister\n  bloxxia-strap.exe [--config PATH] [--settings] (also: run with no arguments)\n\nOPTIONS:\n  --config <PATH>  Use an alternate config.json\n  --dry-run        Resolve and print launch target without changing files or launching\n  -h, --help       Show help\n  -V, --version    Show version\n\nThe default config.json and log are beside the executable.");
 }
 
 #[cfg(windows)]
@@ -118,3 +139,37 @@ fn set_dpi_awareness() {
 
 #[cfg(not(windows))]
 fn set_dpi_awareness() {}
+
+/// Windows glue: this is a GUI-subsystem binary, so CLI output needs the parent console re-attached.
+#[cfg(windows)]
+mod sys {
+    use std::path::PathBuf;
+    use windows_sys::Win32::{
+        Foundation::{GENERIC_READ, GENERIC_WRITE, INVALID_HANDLE_VALUE},
+        Storage::FileSystem::{CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING},
+        System::Console::{AttachConsole, GetStdHandle, SetStdHandle, ATTACH_PARENT_PROCESS, STD_ERROR_HANDLE, STD_OUTPUT_HANDLE},
+    };
+    pub fn attach_console() {
+        unsafe {
+            if AttachConsole(ATTACH_PARENT_PROCESS) == 0 { return; }
+            for which in [STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
+                let cur = GetStdHandle(which);
+                if cur.is_null() || cur == INVALID_HANDLE_VALUE {
+                    let name: Vec<u16> = "CONOUT$\0".encode_utf16().collect();
+                    let h = CreateFileW(name.as_ptr(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, std::ptr::null(), OPEN_EXISTING, 0, std::ptr::null_mut());
+                    if h != INVALID_HANDLE_VALUE { SetStdHandle(which, h); }
+                }
+            }
+        }
+    }
+    pub fn open_settings(exe: PathBuf, cfg: PathBuf, dir: PathBuf) -> Result<(), String> { bloxxia_strap::ui::run(exe, cfg, dir, None) }
+    pub fn show_status(exe: PathBuf, cfg: PathBuf, dir: PathBuf, message: String) -> Result<(), String> { bloxxia_strap::ui::run(exe, cfg, dir, Some(message)) }
+}
+
+#[cfg(not(windows))]
+mod sys {
+    use std::path::PathBuf;
+    pub fn attach_console() {}
+    pub fn open_settings(_: PathBuf, _: PathBuf, _: PathBuf) -> Result<(), String> { Err("the settings editor is available on Windows only".into()) }
+    pub fn show_status(_: PathBuf, _: PathBuf, _: PathBuf, _: String) -> Result<(), String> { Ok(()) }
+}
