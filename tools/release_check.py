@@ -15,6 +15,8 @@ EXPECTED_CONFIG_KEYS = {
     "client_year",
     "launcher_exe",
     "custom_cursor",
+    "theme",
+    "theme",
     "previous_registry_command",
     "previous_registry_protocol",
     "mods_dir",
@@ -34,6 +36,14 @@ def verify_config(path: Path) -> None:
         raise ValueError("unexpected config schema version or protocol")
     if data["client_year"] not in range(2018, 2025) or not isinstance(data["extra_args"], list):
         raise ValueError("client_year or extra_args has an invalid value")
+    if data["theme"] not in {"light", "dark", "classic", "system"}:
+        raise ValueError("theme must be light, dark, classic, or system")
+
+
+def verify_icon(path: Path) -> None:
+    header = path.read_bytes()[:6]
+    if len(header) != 6 or header[:4] != b"\x00\x00\x01\x00" or header[4] < 1:
+        raise ValueError(f"{path} is not a valid Windows icon")
 
 
 def verify_pe(path: Path) -> None:
@@ -56,6 +66,7 @@ def verify_pe(path: Path) -> None:
 def main() -> int:
     binary = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "outputs" / "bloxxia-strap.exe"
     verify_config(ROOT / "config.example.json")
+    verify_icon(ROOT / "ui" / "BloxxiaStrap.UI" / "bloxxia-strap.ico")
     verify_pe(binary)
     print(f"Release artifact looks valid: {binary} ({binary.stat().st_size} bytes)")
     return 0

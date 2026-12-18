@@ -76,3 +76,14 @@ fn client_detection_picks_newest_version() {
     assert!(settings::detect_client(&root.join("nope")).is_none());
     let _ = fs::remove_dir_all(root);
 }
+
+#[test]
+fn config_theme_accepts_supported_values_and_rejects_unknown_values() {
+    let mut cfg = Config::defaults();
+    for theme in ["light", "dark", "classic", "system"] {
+        cfg.theme = theme.into();
+        assert!(cfg.validate().is_ok(), "theme {theme} should validate");
+    }
+    cfg.theme = "neon".into();
+    assert!(cfg.validate().is_err());
+}

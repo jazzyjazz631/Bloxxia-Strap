@@ -1,8 +1,8 @@
 [package]
 name = "bloxxia-strap"
-version = "0.2.0"
+version = "0.3.1"
 edition = "2021"
-description = "Lightweight Windows protocol handler wrapper for Bloxxia"
+description = "Windows desktop launcher companion for Bloxxia Revival"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

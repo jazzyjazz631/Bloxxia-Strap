@@ -3,7 +3,10 @@
 use std::{fs, path::{Path, PathBuf}, time::SystemTime};
 
 pub const CLIENT_NAME: &str = "BloxxiaPlayerBeta.exe";
-pub const LAUNCHER_NAME: &str = "BloxxiaLauncher.exe";
+/// Current Bloxxia installs use this per-user launcher name. The older name
+/// remains supported for installations that still ship it.
+pub const LAUNCHER_NAME: &str = "Bloxxia.exe";
+const LAUNCHER_NAMES: &[&str] = &["Bloxxia.exe", "BloxxiaLauncher.exe"];
 const CLIENT_NAMES: &[&str] = &[
     "BloxxiaPlayerBeta.exe",
     "BloxxiaPlayer2024.exe",
@@ -118,7 +121,7 @@ pub fn detect_installation(local_app_data: &Path) -> Installation {
     }
     Installation {
         client_exe: newest_player(players),
-        launcher_exe: newest(launchers),
+        launcher_exe: newest_launcher(launchers),
     }
 }
 
@@ -142,7 +145,7 @@ pub fn detect_client(local_app_data: &Path) -> Option<PathBuf> {
     detect_installation(local_app_data).client_exe
 }
 
-fn collect_named(dir: &Path, depth: usize, players: &mut Vec<(usize, SystemTime, PathBuf)>, launchers: &mut Vec<(SystemTime, PathBuf)>) {
+fn collect_named(dir: &Path, depth: usize, players: &mut Vec<(usize, SystemTime, PathBuf)>, launchers: &mut Vec<(usize, SystemTime, PathBuf)>) {
     if depth == 0 { return; }
     let Ok(entries) = fs::read_dir(dir) else { return };
     for entry in entries.filter_map(Result::ok) {
@@ -155,19 +158,19 @@ fn collect_named(dir: &Path, depth: usize, players: &mut Vec<(usize, SystemTime,
         }
         if !kind.is_file() { continue; }
         let Some(name) = path.file_name().and_then(|n| n.to_str()) else { continue };
-        let is_launcher = name.eq_ignore_ascii_case(LAUNCHER_NAME);
+        let launcher_priority = LAUNCHER_NAMES.iter().position(|candidate| name.eq_ignore_ascii_case(candidate));
         let player_priority = CLIENT_NAMES.iter().position(|n| name.eq_ignore_ascii_case(n));
         let modified = entry.metadata().ok().and_then(|m| m.modified().ok()).unwrap_or(SystemTime::UNIX_EPOCH);
-        if is_launcher {
-            launchers.push((modified, path));
+        if let Some(priority) = launcher_priority {
+            launchers.push((priority, modified, path));
         } else if let Some(priority) = player_priority {
             players.push((priority, modified, path));
         }
     }
 }
 
-fn newest(items: Vec<(SystemTime, PathBuf)>) -> Option<PathBuf> {
-    items.into_iter().max_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1))).map(|(_, path)| path)
+fn newest_launcher(items: Vec<(usize, SystemTime, PathBuf)>) -> Option<PathBuf> {
+    items.into_iter().min_by(|a, b| a.0.cmp(&b.0).then_with(|| b.1.cmp(&a.1)).then_with(|| a.2.cmp(&b.2))).map(|(_, _, path)| path)
 }
 
 fn newest_player(items: Vec<(usize, SystemTime, PathBuf)>) -> Option<PathBuf> {
@@ -190,5 +193,14 @@ mod tests {
         assert_eq!(format_unix(1_700_000_000), "2023-11-14 22:13:20 UTC");
         assert!(format_log_line("1700000000 INFO hi").starts_with("2023-11-14 22:13:20 UTC  INFO "));
         assert_eq!(format_log_line("garbage"), "garbage");
+    }
+    #[test] fn detects_reported_bloxxia_exe_path() {
+        let root = std::env::temp_dir().join(format!("bloxxia-launcher-detect-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("Bloxxia")).unwrap();
+        let path = root.join("Bloxxia").join("Bloxxia.exe");
+        fs::write(&path, b"placeholder").unwrap();
+        assert_eq!(detect_installation(&root).launcher_exe, Some(path));
+        let _ = fs::remove_dir_all(root);
     }
 }
