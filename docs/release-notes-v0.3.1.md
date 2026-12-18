@@ -1,15 +1,15 @@
 # Bloxxia Strap v0.3.1
 
-## Fixes
+## Improvements
 
-- Fixed Windows Rust compilation errors that stopped the release workflow.
-- Enabled the `Win32_Security` windows-sys feature required to expose `CreateFileW` on Windows.
-- Removed the unused legacy Rust settings UI. The maintained settings app is the C# WPF project in `ui/BloxxiaStrap.UI`.
-- Fixed install detection ownership so the launcher and player paths can be collected safely.
-- Reduced launch overhead by walking the add-on folder once per launch instead of scanning it twice.
-- Skipped overlay work immediately when the add-on folder is absent or empty.
-- Avoided cloning every detected path while choosing the newest launcher install.
+- Detect the current `Bloxxia.exe` launcher and remain compatible with `BloxxiaLauncher.exe` installs.
+- Add a sidebar-style desktop settings layout, app logo, installer icon, and Start Menu and desktop shortcuts.
+- Add Light, Dark, Classic monochrome, and System themes.
+- Add protocol status, mod file count, backup controls, folder access, launch dry-run, and local log access.
+- Keep Rust as the headless launch and protocol core, with C# / WPF for desktop settings.
+- Tighten CI permissions and run Rust tests and warning-as-error .NET builds before publishing artifacts.
+- Refresh GitHub project documentation and remove client engine override references.
 
-## Build
+## Compatibility
 
-The release workflow builds Windows x64 binaries and the installer. A successful build has not yet been confirmed for this revision. Push these changes to `main`, confirm its Actions run succeeds, then tag that commit to publish a release.
+The config schema remains version 1. Existing config files receive the default Light theme when the `theme` field is absent.

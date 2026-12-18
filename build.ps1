@@ -1,9 +1,13 @@
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force -Path 'outputs' | Out-Null
+cargo test --locked
+if ($LASTEXITCODE -ne 0) { throw "cargo test failed with exit code $LASTEXITCODE" }
 cargo build --release --locked
 if ($LASTEXITCODE -ne 0) { throw "cargo build failed with exit code $LASTEXITCODE" }
 Copy-Item -Force 'target/release/bloxxia-strap.exe' 'outputs/bloxxia-strap.exe'
-dotnet publish 'ui/BloxxiaStrap.UI/BloxxiaStrap.UI.csproj' -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o 'outputs/ui-publish'
+dotnet build 'ui/BloxxiaStrap.UI/BloxxiaStrap.UI.csproj' -c Release -warnaserror
+if ($LASTEXITCODE -ne 0) { throw "C# settings UI build failed with exit code $LASTEXITCODE" }
+dotnet publish 'ui/BloxxiaStrap.UI/BloxxiaStrap.UI.csproj' -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -warnaserror -o 'outputs/ui-publish'
 if ($LASTEXITCODE -ne 0) { throw "C# settings UI publish failed with exit code $LASTEXITCODE" }
 $uiExe = 'outputs/ui-publish/BloxxiaStrap.UI.exe'
 if (-not (Test-Path $uiExe)) { throw 'C# settings executable was not produced.' }

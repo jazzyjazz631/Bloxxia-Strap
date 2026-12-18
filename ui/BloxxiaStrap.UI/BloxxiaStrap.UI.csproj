@@ -8,5 +8,10 @@
     <AssemblyName>BloxxiaStrap.UI</AssemblyName>
     <RootNamespace>BloxxiaStrap.UI</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>bloxxia-strap.ico</ApplicationIcon>
   </PropertyGroup>
+  <ItemGroup>
+    <None Remove="bloxxia-strap.ico" />
+    <Resource Include="bloxxia-strap.ico" />
+  </ItemGroup>
 </Project>

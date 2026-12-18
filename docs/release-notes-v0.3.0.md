@@ -13,7 +13,6 @@ This update prepares Bloxxia Strap for Bloxxia Revival releases from 2018 throug
 
 ## Notes
 
-- FastFlags are not included.
 - Windows builds require Rust, the .NET 8 SDK, Python 3, and NSIS.
 - The settings UI is self-contained for Windows x64.
 - Use only add-on files allowed by the Bloxxia team. This project does not bypass Bloxxia client integrity checks.
