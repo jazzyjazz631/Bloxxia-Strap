@@ -154,10 +154,10 @@ fn collect_named(dir: &Path, depth: usize, players: &mut Vec<(usize, SystemTime,
             continue;
         }
         if !kind.is_file() { continue; }
-        let Some(name) = path.file_name().and_then(|n| n.to_str()) else { continue };
+        let Some(name) = path.file_name().and_then(|n| n.to_str()).map(str::to_owned) else { continue };
         let modified = entry.metadata().ok().and_then(|m| m.modified().ok()).unwrap_or(SystemTime::UNIX_EPOCH);
         if name.eq_ignore_ascii_case(LAUNCHER_NAME) {
-            launchers.push((modified, path));
+            launchers.push((modified, path.clone()));
         }
         if let Some(priority) = CLIENT_NAMES.iter().position(|n| name.eq_ignore_ascii_case(n)) {
             players.push((priority, modified, path));
@@ -177,6 +177,26 @@ fn newest_player(items: Vec<(usize, SystemTime, PathBuf)>) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test] fn collects_launcher_and_player_paths() {
+        let dir = std::env::temp_dir().join(format!("bloxxia-strap-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join(LAUNCHER_NAME), []).unwrap();
+        fs::write(dir.join(CLIENT_NAME), []).unwrap();
+
+        let mut players = Vec::new();
+        let mut launchers = Vec::new();
+        collect_named(&dir, 1, &mut players, &mut launchers);
+
+        assert_eq!(players.len(), 1);
+        assert_eq!(players[0].2, dir.join(CLIENT_NAME));
+        assert_eq!(launchers.len(), 1);
+        assert_eq!(launchers[0].1, dir.join(LAUNCHER_NAME));
+
+        fs::remove_dir_all(dir).unwrap();
+    }
+
     #[test] fn args_roundtrip() {
         let a = split_args(r#"--a "two words" b"#).unwrap();
         assert_eq!(a, ["--a", "two words", "b"]);
