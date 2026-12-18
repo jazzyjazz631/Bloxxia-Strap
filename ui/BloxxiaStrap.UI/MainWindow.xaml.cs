@@ -1,6 +1,10 @@
+using System;
 using System.Diagnostics;
+using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading.Tasks;
 using Microsoft.Win32;
 using System.Windows;
 
@@ -37,7 +41,7 @@ public partial class MainWindow : Window
             {
                 ["schema_version"] = 1, ["protocol"] = "bloxxiaclient",
                 ["client_year"] = 2024, ["client_exe"] = "C:\\Path\\To\\BloxxiaPlayerBeta.exe",
-                ["launcher_exe"] = DetectLauncher()?.FullName,
+                ["launcher_exe"] = DetectLauncher(),
                 ["custom_cursor"] = true, ["previous_registry_command"] = null,
                 ["previous_registry_protocol"] = null, ["mods_dir"] = "mods",
                 ["backup_mods"] = true, ["log_enabled"] = true,
