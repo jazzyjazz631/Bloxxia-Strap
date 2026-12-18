@@ -22,7 +22,7 @@ pub fn redact_uri(uri: &str) -> String {
 }
 
 pub fn launch(cfg: &Config, config_path: &Path, uri: &str, logger: &Logger) -> Result<(), String> {
-    if cfg.client_year < 2022 {
+    if cfg.client_year < 2024 {
         return open_website(logger);
     }
     let exe = match config::resolve_launcher(cfg, config_path) {

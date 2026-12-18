@@ -88,7 +88,7 @@ fn main() {
             }
             if dry_run {
                 println!("client_exe={}", config::resolve_client(&cfg, &config_path).display());
-                println!("route={}", if cfg.client_year < 2022 { "https://www.bloxxia.de/" } else { "configured Bloxxia launcher" });
+                println!("route={}", if cfg.client_year < 2024 { "https://www.bloxxia.de/" } else { "configured Bloxxia launcher" });
                 println!("launcher_exe={}", config::resolve_launcher(&cfg, &config_path).map(|p| p.display().to_string()).unwrap_or_else(|| "(not detected)".into()));
                 println!("uri={}", launcher::redact_uri(&uri));
                 return;

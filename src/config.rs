@@ -58,7 +58,12 @@ impl Config {
             return Err("protocol must contain only ASCII letters, digits, '+', '-' or '.'".into());
         }
         if self.client_exe.trim().is_empty() { return Err("client_exe cannot be empty".into()); }
-        if !(2018..=2024).contains(&self.client_year) { return Err("client_year must be between 2018 and 2024".into()); }
+        if !(2022..=2024).contains(&self.client_year) { return Err("client_year must be 2022, 2023, or 2024".into()); }
+        if let Some(path_year) = crate::settings::infer_client_year(Path::new(&self.client_exe)) {
+            if path_year != self.client_year {
+                return Err(format!("client_exe points to the {path_year} client, but client_year is {}", self.client_year));
+            }
+        }
         if !matches!(self.theme.as_str(), "light" | "dark" | "classic" | "system") { return Err("theme must be light, dark, classic, or system".into()); }
         if self.launcher_exe.as_ref().is_some_and(|p| p.trim().is_empty()) { return Err("launcher_exe must be empty or a file path".into()); }
         if self.previous_registry_protocol.as_ref().is_some_and(|p| p.is_empty()) { return Err("previous_registry_protocol cannot be empty".into()); }
@@ -72,7 +77,10 @@ impl Config {
 pub fn defaults_for_user() -> Config {
     let mut cfg = Config::defaults();
     let found = crate::settings::detect_installation_from_environment();
-    if let Some(client) = found.client_exe { cfg.client_exe = client.to_string_lossy().into_owned(); }
+    if let Some(client) = found.client_exe {
+        if let Some(year) = crate::settings::infer_client_year(&client) { cfg.client_year = year; }
+        cfg.client_exe = client.to_string_lossy().into_owned();
+    }
     cfg.launcher_exe = found.launcher_exe.map(|p| p.to_string_lossy().into_owned());
     cfg
 }
@@ -118,5 +126,19 @@ pub fn resolve_launcher(cfg: &Config, config_path: &Path) -> Option<PathBuf> {
         let p = PathBuf::from(value);
         if p.is_absolute() { p } else { config_path.parent().unwrap_or_else(|| Path::new(".")).join(p) }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_a_player_path_from_another_year() {
+        let mut cfg = Config::defaults();
+        cfg.client_exe = r"C:\Users\guy\AppData\Local\Bloxxia\Versions\version-abc123\2023\RobloxPlayerBeta.exe".into();
+        assert!(cfg.validate().unwrap_err().contains("points to the 2023 client"));
+        cfg.client_year = 2023;
+        assert!(cfg.validate().is_ok());
+    }
 }
 

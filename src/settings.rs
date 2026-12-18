@@ -21,6 +21,27 @@ pub struct Installation {
     pub launcher_exe: Option<PathBuf>,
 }
 
+/// Infer a supported release year from a Bloxxia-specific executable name or
+/// the `Versions/version-*/<year>` install layout. Unknown custom paths remain
+/// valid and return `None`.
+pub fn infer_client_year(path: &Path) -> Option<u16> {
+    let normalized = path.to_string_lossy().replace('\\', "/");
+    let parts: Vec<&str> = normalized.trim_end_matches('/').split('/').collect();
+    let file_name = parts.last()?.rsplit('/').next()?;
+    let lower_name = file_name.to_ascii_lowercase();
+    for year in [2022_u16, 2023, 2024] {
+        if lower_name == format!("bloxxiaplayer{year}.exe") { return Some(year); }
+    }
+    if parts.len() < 3 { return None; }
+    let year = parts[parts.len() - 2].parse::<u16>().ok()?;
+    let version = parts[parts.len() - 3];
+    if (2022..=2024).contains(&year) && version.to_ascii_lowercase().starts_with("version-") {
+        Some(year)
+    } else {
+        None
+    }
+}
+
 /// Split a command line the way a person expects: whitespace separated, double quotes group.
 pub fn split_args(s: &str) -> Result<Vec<String>, String> {
     let chars: Vec<char> = s.chars().collect();
@@ -202,5 +223,11 @@ mod tests {
         fs::write(&path, b"placeholder").unwrap();
         assert_eq!(detect_installation(&root).launcher_exe, Some(path));
         let _ = fs::remove_dir_all(root);
+    }
+    #[test] fn infers_year_from_versioned_client_path() {
+        assert_eq!(infer_client_year(Path::new(r"C:\Users\guy\AppData\Local\Bloxxia\Versions\version-abc123\2022\RobloxPlayerBeta.exe")), Some(2022));
+        assert_eq!(infer_client_year(Path::new(r"C:\Users\guy\AppData\Local\Bloxxia\Versions\version-abc123\2023\BloxxiaPlayerBeta.exe")), Some(2023));
+        assert_eq!(infer_client_year(Path::new(r"D:\Custom\BloxxiaPlayer2024.exe")), Some(2024));
+        assert_eq!(infer_client_year(Path::new(r"C:\Games\Player.exe")), None);
     }
 }

@@ -16,7 +16,6 @@ EXPECTED_CONFIG_KEYS = {
     "launcher_exe",
     "custom_cursor",
     "theme",
-    "theme",
     "previous_registry_command",
     "previous_registry_protocol",
     "mods_dir",
@@ -34,7 +33,7 @@ def verify_config(path: Path) -> None:
         raise ValueError(f"config keys differ, missing={sorted(missing)}, extra={sorted(extra)}")
     if data["schema_version"] != 1 or data["protocol"] != "bloxxiaclient":
         raise ValueError("unexpected config schema version or protocol")
-    if data["client_year"] not in range(2018, 2025) or not isinstance(data["extra_args"], list):
+    if data["client_year"] not in {2022, 2023, 2024} or not isinstance(data["extra_args"], list):
         raise ValueError("client_year or extra_args has an invalid value")
     if data["theme"] not in {"light", "dark", "classic", "system"}:
         raise ValueError("theme must be light, dark, classic, or system")

@@ -15,6 +15,7 @@ public partial class MainWindow : Window
     private readonly string _configPath;
     private JsonObject _config = new();
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    private bool _loadingConfig;
 
     public MainWindow()
     {
@@ -26,10 +27,12 @@ public partial class MainWindow : Window
         _configPath = configArg >= 0 && configArg + 1 < args.Length
             ? Path.GetFullPath(args[configArg + 1])
             : Path.Combine(AppContext.BaseDirectory, "config.json");
-        YearBox.ItemsSource = Enumerable.Range(2018, 7).Select(x => x.ToString()).ToArray();
+        YearBox.ItemsSource = new[] { "2022", "2023", "2024" };
         ThemeBox.SelectedValuePath = "Tag";
+        _loadingConfig = true;
         try { LoadConfig(); }
         catch (Exception ex) { StatusText.Text = "Could not read settings: " + ex.Message; }
+        finally { _loadingConfig = false; }
     }
 
     private void LoadConfig()
@@ -49,9 +52,21 @@ public partial class MainWindow : Window
                 ["extra_args"] = new JsonArray()
             };
         }
-        YearBox.SelectedItem = GetInt("client_year", 2024).ToString();
+        var storedYear = GetInt("client_year", 2024);
+        var yearSupported = storedYear is >= 2022 and <= 2024;
+        var selectedYear = yearSupported ? storedYear : DetectInstalledYear() ?? 2024;
+        YearBox.SelectedItem = selectedYear.ToString();
         LauncherPath.Text = ResolveForDisplay(GetString("launcher_exe", ""));
-        ClientPath.Text = ResolveForDisplay(GetString("client_exe", ""));
+        var storedClient = ResolveForDisplay(GetString("client_exe", ""));
+        var storedClientYear = InferClientYear(storedClient);
+        var clientMatchesYear = storedClientYear is null || storedClientYear == selectedYear;
+        ClientPath.Text = yearSupported && clientMatchesYear
+            ? storedClient
+            : DetectPlayerForYear(selectedYear) ?? string.Empty;
+        if (!yearSupported)
+            StatusText.Text = "Only 2022, 2023, and 2024 are supported. Select an installed year and save settings.";
+        else if (!clientMatchesYear)
+            StatusText.Text = $"The saved player path is for {storedClientYear}. Select the {selectedYear} client or detect it again.";
         CursorBox.IsChecked = GetBool("custom_cursor", true);
         BackupBox.IsChecked = GetBool("backup_mods", true);
         ApplyCursorPreference();
@@ -74,10 +89,13 @@ public partial class MainWindow : Window
     {
         try
         {
-            if (!int.TryParse(YearBox.SelectedItem?.ToString(), out var year) || year is < 2018 or > 2024) throw new InvalidDataException("Choose a release from 2018 through 2024.");
+            if (!int.TryParse(YearBox.SelectedItem?.ToString(), out var year) || year is < 2022 or > 2024) throw new InvalidDataException("Choose a supported release: 2022, 2023, or 2024.");
             var protocol = ProtocolBox.Text.Trim();
             if (protocol.Length == 0 || protocol.Any(c => !(char.IsAsciiLetterOrDigit(c) || c is '+' or '-' or '.'))) throw new InvalidDataException("Protocol may contain ASCII letters, numbers, +, - and . only.");
             if (string.IsNullOrWhiteSpace(ClientPath.Text)) throw new InvalidDataException("Player executable path cannot be empty.");
+            var inferredClientYear = InferClientYear(ClientPath.Text.Trim());
+            if (inferredClientYear is not null && inferredClientYear != year)
+                throw new InvalidDataException($"The selected player belongs to {inferredClientYear}, but the selected release year is {year}.");
             _config["schema_version"] = 1; _config["client_year"] = year; _config["protocol"] = protocol;
             _config["client_exe"] = ToConfigPath(ClientPath.Text.Trim());
             _config["launcher_exe"] = string.IsNullOrWhiteSpace(LauncherPath.Text) ? null : ToConfigPath(LauncherPath.Text.Trim());
@@ -207,8 +225,33 @@ public partial class MainWindow : Window
         }
         return FindExecutable(KnownInstallRoots(), $"BloxxiaPlayer{year}.exe");
     }
+    private static int? DetectInstalledYear()
+    {
+        foreach (var year in new[] { 2024, 2023, 2022 })
+            if (DetectPlayerForYear(year) is not null) return year;
+        return null;
+    }
+    private static int? InferClientYear(string path)
+    {
+        var name = Path.GetFileNameWithoutExtension(path);
+        foreach (var year in new[] { 2022, 2023, 2024 })
+            if (name?.Equals($"BloxxiaPlayer{year}", StringComparison.OrdinalIgnoreCase) == true) return year;
+
+        try
+        {
+            var yearFolder = Path.GetFileName(Path.GetDirectoryName(Path.GetFullPath(path)));
+            var versionFolder = Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(Path.GetFullPath(path))));
+            if (int.TryParse(yearFolder, out var folderYear) && folderYear is >= 2022 and <= 2024
+                && versionFolder?.StartsWith("version-", StringComparison.OrdinalIgnoreCase) == true) return folderYear;
+        }
+        catch (ArgumentException) { }
+        catch (NotSupportedException) { }
+        catch (PathTooLongException) { }
+        return null;
+    }
     private void YearBox_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
+        if (_loadingConfig) return;
         if (YearBox?.SelectedItem is not string value || !int.TryParse(value, out var year)) return;
         var detected = DetectPlayerForYear(year);
         ClientPath.Text = detected ?? string.Empty;
@@ -219,8 +262,7 @@ public partial class MainWindow : Window
     private void RefreshInstallPath()
     {
         if (InstallPathText is null) return;
-        var player = ClientPath?.Text;
-        var yearDir = string.IsNullOrWhiteSpace(player) ? null : Path.GetDirectoryName(Path.GetFullPath(player));
+        var yearDir = ClientPath is null ? null : SelectedYearDirectory();
         InstallPathText.Text = yearDir is not null && Directory.Exists(yearDir)
             ? $"Target: {yearDir}"
             : "Choose an installed player from LocalAppData\\Bloxxia\\Versions\\version-*\\year";
@@ -234,7 +276,11 @@ public partial class MainWindow : Window
         ClientPath.Text = player ?? string.Empty;
         RefreshInstallPath();
         RefreshAssetTargets();
-        StatusText.Text = launcher == null && player == null ? "No known install found. Choose the files manually." : "Detected available Bloxxia files";
+        StatusText.Text = launcher == null && player == null
+            ? $"No {year} player or launcher found. Choose the files manually."
+            : player is not null
+                ? $"Detected the {year} player{(launcher is null ? "" : " and launcher")}."
+                : "Detected the launcher, but no player for the selected year.";
     }
 
     private string? SelectedYearDirectory()
@@ -401,6 +447,11 @@ public partial class MainWindow : Window
         if (!File.Exists(path)) { MessageBox.Show(this, "No log file has been created yet.", "Bloxxia Strap log", MessageBoxButton.OK, MessageBoxImage.Information); return; }
         try { var psi = new ProcessStartInfo("notepad.exe") { UseShellExecute = false }; psi.ArgumentList.Add(path); Process.Start(psi); }
         catch (Exception ex) { StatusText.Text = "Could not open log: " + ex.Message; }
+    }
+    private void OpenWindowsGraphics_Click(object sender, RoutedEventArgs e)
+    {
+        try { Process.Start(new ProcessStartInfo("ms-settings:display-advancedgraphics") { UseShellExecute = true }); }
+        catch (Exception ex) { StatusText.Text = "Could not open Windows graphics settings: " + ex.Message; }
     }
     private async void RestoreMods_Click(object sender, RoutedEventArgs e)
     {
