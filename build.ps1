@@ -33,3 +33,4 @@ if ($nsisExe) {
     Write-Warning 'NSIS was not found. The executable is built, but the installer was not packaged.'
 }
 Write-Host 'Build complete. See outputs/.'
+

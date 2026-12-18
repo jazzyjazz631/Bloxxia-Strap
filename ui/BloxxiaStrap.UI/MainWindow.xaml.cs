@@ -121,9 +121,9 @@ public partial class MainWindow : Window
         }
         var (window, card, text, secondary, border, accent) = theme switch
         {
-            "dark" => ("#1C1C1E", "#2C2C2E", "#F5F5F7", "#98989D", "#3A3A3C", "#8FA8BC"),
+            "dark" => ("#1C1C1E", "#2C2C2E", "#F5F5F7", "#98989D", "#3A3A3C", "#0A84FF"),
             "classic" => ("#FFFFFF", "#FFFFFF", "#111111", "#444444", "#111111", "#111111"),
-            _ => ("#F5F5F7", "#FFFFFF", "#1D1D1F", "#6E6E73", "#D2D2D7", "#56758F")
+            _ => ("#F5F5F7", "#FFFFFF", "#1D1D1F", "#6E6E73", "#D2D2D7", "#0071E3")
         };
         SetBrush("WindowBg", window); SetBrush("CardBg", card); SetBrush("PrimaryText", text);
         SetBrush("SecondaryText", secondary); SetBrush("Hairline", border); SetBrush("Accent", accent);
