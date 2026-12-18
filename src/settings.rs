@@ -154,10 +154,10 @@ fn collect_named(dir: &Path, depth: usize, players: &mut Vec<(usize, SystemTime,
             continue;
         }
         if !kind.is_file() { continue; }
-        let Some(name) = path.file_name().and_then(|n| n.to_str()) else { continue };
+        let Some(name) = path.file_name().and_then(|n| n.to_str()).map(str::to_owned) else { continue };
         let modified = entry.metadata().ok().and_then(|m| m.modified().ok()).unwrap_or(SystemTime::UNIX_EPOCH);
         if name.eq_ignore_ascii_case(LAUNCHER_NAME) {
-            launchers.push((modified, path));
+            launchers.push((modified, path.clone()));
         }
         if let Some(priority) = CLIENT_NAMES.iter().position(|n| name.eq_ignore_ascii_case(n)) {
             players.push((priority, modified, path));
