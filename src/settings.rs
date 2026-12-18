@@ -155,18 +155,19 @@ fn collect_named(dir: &Path, depth: usize, players: &mut Vec<(usize, SystemTime,
         }
         if !kind.is_file() { continue; }
         let Some(name) = path.file_name().and_then(|n| n.to_str()) else { continue };
+        let is_launcher = name.eq_ignore_ascii_case(LAUNCHER_NAME);
+        let player_priority = CLIENT_NAMES.iter().position(|n| name.eq_ignore_ascii_case(n));
         let modified = entry.metadata().ok().and_then(|m| m.modified().ok()).unwrap_or(SystemTime::UNIX_EPOCH);
-        if name.eq_ignore_ascii_case(LAUNCHER_NAME) {
+        if is_launcher {
             launchers.push((modified, path));
-        }
-        if let Some(priority) = CLIENT_NAMES.iter().position(|n| name.eq_ignore_ascii_case(n)) {
+        } else if let Some(priority) = player_priority {
             players.push((priority, modified, path));
         }
     }
 }
 
 fn newest(items: Vec<(SystemTime, PathBuf)>) -> Option<PathBuf> {
-    items.into_iter().max_by_key(|(time, path)| (*time, path.clone())).map(|(_, path)| path)
+    items.into_iter().max_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1))).map(|(_, path)| path)
 }
 
 fn newest_player(items: Vec<(usize, SystemTime, PathBuf)>) -> Option<PathBuf> {

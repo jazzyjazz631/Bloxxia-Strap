@@ -5,27 +5,22 @@ const BACKUP_DIR: &str = ".bloxxia-strap-backup";
 const CREATED_LIST: &str = ".created";
 
 pub fn apply(cfg: &Config, config_path: &Path, logger: &Logger) -> Result<(), String> {
-    if count_mod_files(cfg, config_path) == 0 { return Ok(()); }
+    let source = resolve_mods_dir(cfg, config_path);
+    if !source.is_dir() { return Ok(()); }
+    let mut files = Vec::new();
+    collect_files(&source, &source, &mut files).map_err(|e| format!("scan mods_dir: {e}"))?;
+    if files.is_empty() { return Ok(()); }
     let client = config::resolve_client(cfg, config_path);
     if !client.is_file() { return Err(format!("client executable does not exist: {}", client.display())); }
     let target_dir = client.parent().ok_or_else(|| "client executable has no parent directory".to_string())?;
-    overlay_mods(cfg, config_path, target_dir, logger)
-}
-
-fn overlay_mods(cfg: &Config, config_path: &Path, target: &Path, logger: &Logger) -> Result<(), String> {
-    let source = PathBuf::from(&cfg.mods_dir);
-    let source = if source.is_absolute() { source } else { config_path.parent().unwrap_or_else(|| Path::new(".")).join(source) };
-    if !source.is_dir() { return Ok(()); }
     let source_canon = fs::canonicalize(&source).map_err(|e| format!("resolve mods_dir: {e}"))?;
-    let target_canon = fs::canonicalize(target).map_err(|e| format!("resolve client directory: {e}"))?;
+    let target_canon = fs::canonicalize(target_dir).map_err(|e| format!("resolve client directory: {e}"))?;
     if source_canon == target_canon || target_canon.starts_with(&source_canon) || source_canon.starts_with(&target_canon) {
         return Err("mods_dir cannot contain the client directory".into());
     }
-    let mut files = Vec::new();
-    collect_files(&source, &source, &mut files).map_err(|e| format!("scan mods_dir: {e}"))?;
     for (from, rel) in &files {
-        let to = target.join(rel);
-        if cfg.backup_mods { backup_once(target, rel)?; }
+        let to = target_dir.join(rel);
+        if cfg.backup_mods { backup_once(target_dir, rel)?; }
         if let Some(parent) = to.parent() { fs::create_dir_all(parent).map_err(|e| e.to_string())?; }
         fs::copy(from, &to).map_err(|e| format!("overlay {}: {e}", to.display()))?;
     }
